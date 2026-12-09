@@ -187,3 +187,7 @@
 /* Tarjetas de KPI: el valor no se parte en dos líneas */
 .kpi > div:first-child{min-width:0;flex:1}
 .kpi__value{white-space:nowrap}
+
+/* Menú ⋯: siempre por encima de la barra inferior y con botones cómodos en móvil */
+.actmenu{z-index:1000}
+@media (max-width: 899px){ .actmenu__item{height:46px;font-size:15px} }

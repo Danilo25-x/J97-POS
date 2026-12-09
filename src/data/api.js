@@ -39,6 +39,7 @@ export function buildApi() {
       createProduct: I(inv.createProduct),
       updateProduct: I(({ id, ...data } = {}) => inv.updateProduct(id, data)),
       deleteProduct: I(inv.deleteProduct),
+      reactivateProduct: I(inv.reactivateProduct),
       getVariants: I(inv.getVariants), createVariant: I(inv.createVariant),
       updateVariant: I(({ id, ...data } = {}) => inv.updateVariant(id, data)),
       deleteVariant: I(inv.deleteVariant),

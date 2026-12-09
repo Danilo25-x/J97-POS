@@ -79,7 +79,7 @@ function validateVariant(data = {}) {
 
 // ─── Productos ──────────────────────────────────────────────
 
-export async function getProducts({ search, categoryId, brandId, lowStock, page = 1, pageSize = 20 } = {}) {
+export async function getProducts({ search, categoryId, brandId, lowStock, status = 'active', page = 1, pageSize = 20 } = {}) {
   page = Math.max(1, Number(page) || 1)
   pageSize = Math.max(1, Number(pageSize) || 20)
   const [prods, variants, nm, thr] = await Promise.all([
@@ -91,7 +91,8 @@ export async function getProducts({ search, categoryId, brandId, lowStock, page 
     count.set(v.product_id, (count.get(v.product_id) || 0) + 1)
   }
   const q = String(search || '').trim().toLowerCase()
-  let rows = prods.filter((p) => p.is_active)
+  // status: 'active' (por defecto), 'inactive' (desactivados) o 'all'
+  let rows = prods.filter((p) => (status === 'all' ? true : status === 'inactive' ? !p.is_active : p.is_active))
   if (q) rows = rows.filter((p) => has(p.name, q) || has(p.sku, q) || has(p.barcode, q))
   if (categoryId) rows = rows.filter((p) => p.category_id === categoryId)
   if (brandId) rows = rows.filter((p) => p.brand_id === brandId)
@@ -243,6 +244,17 @@ export async function deleteProduct(id) {
     await audit('delete_product', 'product', id, { sku: existing.sku, imageDeleted: Boolean(existing.image_path) })
   })
   if (existing.image_path) await images.deleteImage(existing.image_path)
+  return { ok: true }
+}
+
+// Vuelve a activar un producto desactivado (sus variantes nunca se desactivan con él).
+export async function reactivateProduct(id) {
+  const existing = await db.products.get(id)
+  if (!existing) return { ok: false, error: 'Producto no encontrado' }
+  await db.transaction('rw', TX(), async () => {
+    await save('products', { ...existing, is_active: true })
+    await audit('reactivate_product', 'product', id, { sku: existing.sku })
+  })
   return { ok: true }
 }
 

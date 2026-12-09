@@ -1,7 +1,7 @@
 // src/pages/Inventory/InventoryPage.jsx
 import { useEffect, useState, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Plus, Shirt, TriangleAlert, PackageX, Coins, Layers, Pencil, Trash2, List, LayoutGrid, PackageSearch } from 'lucide-react'
+import { Plus, Shirt, TriangleAlert, PackageX, Coins, Layers, Pencil, Trash2, List, LayoutGrid, PackageSearch, RotateCcw } from 'lucide-react'
 import PageContainer   from '../../components/UI/PageContainer'
 import StatsCard       from '../../components/UI/StatsCard'
 import StatusBadge     from '../../components/UI/StatusBadge'
@@ -29,6 +29,7 @@ export default function InventoryPage() {
   const [stats, setStats]       = useState({ totalProducts: 0, lowStock: 0, outOfStock: 0, inventoryValue: 0, threshold: 5 })
   const [products, setProducts] = useState([])
   const [search, setSearch]     = useState('')
+  const [status, setStatus]       = useState('active')
   const [loading, setLoading]   = useState(true)
   const [view, setView]         = useState('list')
   const [catalogs, setCatalogs] = useState({ categories: [], brands: [], suppliers: [] })
@@ -51,10 +52,10 @@ export default function InventoryPage() {
 
   const loadProducts = useCallback(async (q = '') => {
     setLoading(true)
-    const r = await window.electronAPI.inventory.getProducts({ search: q, pageSize: 80 })
+    const r = await window.electronAPI.inventory.getProducts({ search: q, status, pageSize: 80 })
     if (r.ok) setProducts(r.data.items)
     setLoading(false)
-  }, [])
+  }, [status])
 
   const loadCatalogs = useCallback(async () => {
     const [cat, brand, sup] = await Promise.all([
@@ -75,9 +76,20 @@ export default function InventoryPage() {
   useEffect(() => {
     const t = setTimeout(() => loadProducts(search), 350)
     return () => clearTimeout(t)
-  }, [search])
+  }, [search, status])
 
   const refresh = () => { loadStats(); loadProducts(search) }
+
+  // Activos: Desactivar. Desactivados: Reactivar.
+  const rowActions = (p) => p.is_active === false
+    ? [{ label: 'Reactivar', icon: RotateCcw, onSelect: () => reactivate(p) }]
+    : [{ label: 'Desactivar', icon: Trash2, danger: true, onSelect: () => setToDelete(p) }]
+
+  const reactivate = async (p) => {
+    const r = await window.electronAPI.inventory.reactivateProduct(p.id)
+    notify(r.ok ? `“${p.name}” volvió a estar activo.` : (r.error || 'No se pudo reactivar el producto.'), r.ok ? 'ok' : 'error')
+    if (r.ok) refresh()
+  }
 
   const confirmDelete = async () => {
     const p = toDelete
@@ -109,6 +121,10 @@ export default function InventoryPage() {
           <h2 className="card__title">Productos</h2>
           <div className="toolbar">
             <SearchBar placeholder="Buscar producto o código..." value={search} onChange={e => setSearch(e.target.value)} />
+            <div className="segmented" role="group" aria-label="Estado">
+              <button type="button" aria-pressed={status === 'active'} onClick={() => setStatus('active')}>Activos</button>
+              <button type="button" aria-pressed={status === 'inactive'} onClick={() => setStatus('inactive')}>Desactivados</button>
+            </div>
             <div className="segmented" role="group" aria-label="Vista">
               <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={16} /> Lista</button>
               <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')}><LayoutGrid size={16} /> Tarjetas</button>
@@ -146,7 +162,7 @@ export default function InventoryPage() {
                         <ActionMenu label={`Acciones de ${p.name}`} items={[
                           { label: 'Variantes', icon: Layers, onSelect: () => openVariants(p) },
                           { label: 'Editar', icon: Pencil, onSelect: () => openEdit(p) },
-                          { label: 'Desactivar', icon: Trash2, danger: true, onSelect: () => setToDelete(p) },
+                          ...rowActions(p),
                         ]} />
                       </div>
                     </td>
@@ -173,7 +189,7 @@ export default function InventoryPage() {
                   <ActionMenu label={`Acciones de ${p.name}`} items={[
                     { label: 'Variantes', icon: Layers, onSelect: () => openVariants(p) },
                     { label: 'Editar', icon: Pencil, onSelect: () => openEdit(p) },
-                    { label: 'Desactivar', icon: Trash2, danger: true, onSelect: () => setToDelete(p) },
+                    ...rowActions(p),
                   ]} />
                 </div>
               </article>
@@ -205,7 +221,7 @@ export default function InventoryPage() {
         isOpen={!!toDelete}
         danger
         title="Desactivar producto"
-        text={toDelete ? `“${toDelete.name}” dejará de aparecer en ventas. Podrás verlo en el historial.` : ''}
+        text={toDelete ? `“${toDelete.name}” dejará de aparecer en ventas. Lo encontrarás en “Desactivados” y podrás reactivarlo.` : ''}
         confirmLabel="Desactivar"
         onCancel={() => setToDelete(null)}
         onConfirm={confirmDelete}
