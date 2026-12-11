@@ -30,6 +30,9 @@ export default function InventoryPage() {
   const [products, setProducts] = useState([])
   const [search, setSearch]     = useState('')
   const [status, setStatus]       = useState('active')
+  const [page, setPage]           = useState(1)
+  const [total, setTotal]         = useState(0)
+  const PAGE_SIZE = 20
   const [loading, setLoading]   = useState(true)
   const [view, setView]         = useState('list')
   const [catalogs, setCatalogs] = useState({ categories: [], brands: [], suppliers: [] })
@@ -52,10 +55,10 @@ export default function InventoryPage() {
 
   const loadProducts = useCallback(async (q = '') => {
     setLoading(true)
-    const r = await window.electronAPI.inventory.getProducts({ search: q, status, pageSize: 80 })
-    if (r.ok) setProducts(r.data.items)
+    const r = await window.electronAPI.inventory.getProducts({ search: q, status, page, pageSize: PAGE_SIZE })
+    if (r.ok) { setProducts(r.data.items); setTotal(r.data.total) }
     setLoading(false)
-  }, [status])
+  }, [status, page])
 
   const loadCatalogs = useCallback(async () => {
     const [cat, brand, sup] = await Promise.all([
@@ -76,7 +79,7 @@ export default function InventoryPage() {
   useEffect(() => {
     const t = setTimeout(() => loadProducts(search), 350)
     return () => clearTimeout(t)
-  }, [search, status])
+  }, [search, status, page])
 
   const refresh = () => { loadStats(); loadProducts(search) }
 
@@ -120,10 +123,10 @@ export default function InventoryPage() {
         <div className="card__head">
           <h2 className="card__title">Productos</h2>
           <div className="toolbar">
-            <SearchBar placeholder="Buscar producto o código..." value={search} onChange={e => setSearch(e.target.value)} />
+            <SearchBar placeholder="Buscar producto o código..." value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} />
             <div className="segmented" role="group" aria-label="Estado">
-              <button type="button" aria-pressed={status === 'active'} onClick={() => setStatus('active')}>Activos</button>
-              <button type="button" aria-pressed={status === 'inactive'} onClick={() => setStatus('inactive')}>Desactivados</button>
+              <button type="button" aria-pressed={status === 'active'} onClick={() => { setStatus('active'); setPage(1) }}>Activos</button>
+              <button type="button" aria-pressed={status === 'inactive'} onClick={() => { setStatus('inactive'); setPage(1) }}>Desactivados</button>
             </div>
             <div className="segmented" role="group" aria-label="Vista">
               <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={16} /> Lista</button>
@@ -196,6 +199,19 @@ export default function InventoryPage() {
             ))}
           </div>
         )}
+        {total > PAGE_SIZE && (() => {
+          const pages = Math.ceil(total / PAGE_SIZE)
+          return (
+            <nav className="paginacion" aria-label="Paginación de productos">
+              <span className="muted">Mostrando {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} de {total}</span>
+              <div className="paginacion__botones">
+                <button type="button" className="btn btn--soft" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Anterior</button>
+                <span className="muted">Página {page} de {pages}</span>
+                <button type="button" className="btn btn--soft" onClick={() => setPage(p => Math.min(pages, p + 1))} disabled={page >= pages}>Siguiente</button>
+              </div>
+            </nav>
+          )
+        })()}
       </div>
 
       {imageToView && <ProductImageViewer src={imageToView.src} name={imageToView.name} onClose={() => setImageToView(null)} />}

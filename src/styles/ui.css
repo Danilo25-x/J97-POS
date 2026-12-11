@@ -191,3 +191,7 @@
 /* Menú ⋯: siempre por encima de la barra inferior y con botones cómodos en móvil */
 .actmenu{z-index:1000}
 @media (max-width: 899px){ .actmenu__item{height:46px;font-size:15px} }
+
+/* Paginación de la lista de productos */
+.paginacion{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 20px;border-top:1px solid var(--line)}
+.paginacion__botones{display:flex;align-items:center;gap:12px}
