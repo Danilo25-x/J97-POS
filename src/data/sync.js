@@ -156,6 +156,10 @@ async function pushImages(remote) {
 async function pullTable(remote, table) {
   const pk = pkOf(table), t = db.table(table), key = `cursor:${table}`
   let since = (await db.meta.get(key))?.value || EPOCH
+  // Margen de 2 días: un registro subido desde un equipo con el reloj atrasado no se pierde.
+  // Repasar algunas filas ya conocidas no duplica nada (se guardan por id).
+  const ms = Date.parse(since)
+  if (!Number.isNaN(ms) && since !== EPOCH) since = new Date(ms - 2 * 24 * 60 * 60 * 1000).toISOString()
   for (;;) {
     const rows = await remote.select(table, { since, limit: PAGE })
     if (!rows.length) break
@@ -244,12 +248,16 @@ export async function runSync(remote) {
 
   // Un fallo al subir NO debe impedir bajar los datos (p. ej. un dispositivo nuevo): se reporta al final.
   let pushError = null
-  try { for (const t of PUSH_ORDER) await pushTable(remote, t) } catch (e) { pushError = e }
+  for (const t of PUSH_ORDER) {   // cada tabla por separado: un error en una no frena las demás
+    try { await pushTable(remote, t) } catch (e) { pushError ||= e }
+  }
   try { await pushImages(remote) } catch (e) { pushError ||= e }   // las fotos se suben aunque falle alguna tabla
 
-  for (const t of PULL_ORDER) {
-    try { await pullTable(remote, t) } catch (e) { throw describe(`bajar ${t}`, e) }
+  let pullError = null
+  for (const t of PULL_ORDER) {   // cada tabla por separado: un error en una no impide bajar las demás
+    try { await pullTable(remote, t) } catch (e) { pullError ||= describe(`bajar ${t}`, e) }
   }
+  if (pullError) throw pullError
   await reconcileInvoiceCounter()
   const fixed = await reconcileStock()
   if (pushError) throw pushError
