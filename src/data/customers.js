@@ -2,6 +2,7 @@
 import { db, uuid, nowIso, save, strip } from './db.js'
 import { getUser } from './session.js'
 import { audit } from './audit.js'
+import { cancelSale } from './sales.js'
 import { text, id as vid, positiveCop, documentNumber, phoneNumber } from './validation.js'
 
 const TX = () => [db.customers, db.credits, db.credit_payments, db.cash_income, db.audit_logs]
@@ -91,6 +92,16 @@ export async function update(idValue, data = {}) {
     await audit('update_customer', 'customer', existing.id, { name: c.name })
   })
   return { ok: true }
+}
+
+// Anula un crédito pendiente: anula la venta que lo generó. El inventario de esa venta regresa al stock
+// y queda registrado en el historial de movimientos. Si el crédito ya tiene abonos, no se anula.
+export async function cancelCredit({ id, reason } = {}) {
+  const credit = await db.credits.get(String(id))
+  if (!credit) return { ok: false, error: 'Crédito no encontrado' }
+  if (credit.status !== 'pending') return { ok: false, error: 'Solo se pueden anular créditos pendientes' }
+  if (Number(credit.paid_amount || 0) > 0) return { ok: false, error: 'Este crédito tiene abonos. Anúlalo solo si no tiene abonos.' }
+  return cancelSale({ id: credit.sale_id, reason: reason || 'Anulación de crédito' })
 }
 
 export async function deactivate(idValue) {

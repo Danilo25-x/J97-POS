@@ -6,6 +6,7 @@ import PrimaryButton from '../../components/UI/PrimaryButton'
 import Modal from '../../components/UI/Modal'
 import Toast from '../../components/UI/Toast'
 import EmptyState from '../../components/UI/EmptyState'
+import ConfirmDialog from '../../components/UI/ConfirmDialog'
 import { fmt, fmtDateMedium } from '../../utils/format'
 
 const EMPTY = { name: '', document: '', phone: '', email: '', address: '', notes: '' }
@@ -56,6 +57,7 @@ export default function CustomersPage() {
   const [modal, setModal] = useState(null)
   const [form, setForm] = useState(EMPTY)
   const [detail, setDetail] = useState(null)
+  const [creditToCancel, setCreditToCancel] = useState(null)
   const [payment, setPayment] = useState(null)
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentNotes, setPaymentNotes] = useState('')
@@ -163,6 +165,22 @@ export default function CustomersPage() {
 
       {(modal === 'create' || modal === 'edit') && <CustomerForm value={form} onChange={setForm} onSubmit={submit} onClose={() => setModal(null)} saving={saving} edit={modal === 'edit'} />}
 
+      <ConfirmDialog
+        isOpen={!!creditToCancel}
+        danger
+        title="Anular crédito"
+        text={creditToCancel ? `Se anulará el crédito ${creditToCancel.invoice_number || ''} por ${fmt(creditToCancel.balance)}. Los productos de esa venta volverán al inventario.` : ''}
+        confirmLabel="Anular crédito"
+        onCancel={() => setCreditToCancel(null)}
+        onConfirm={async () => {
+          const c = creditToCancel
+          setCreditToCancel(null)
+          const r = await window.electronAPI.customers.cancelCredit({ id: c.id })
+          notify(r.ok ? 'Crédito anulado. El inventario se actualizó.' : (r.error || 'No se pudo anular el crédito'), r.ok ? 'ok' : 'error')
+          if (r.ok && detail?.id) openDetail(detail.id)
+          if (r.ok) load()
+        }}
+      />
       {detail && (
         <Modal isOpen onClose={() => setDetail(null)} title={detail.name} width={720}>
           <div className="kv">
@@ -176,7 +194,8 @@ export default function CustomersPage() {
             <div className="mini-table">
               {detail.credits.map(c => <div className="mini-row" key={c.id}>
                 <span><b>{c.invoice_number}</b><small style={{ display: 'block', color: 'var(--muted)' }}>{fmtDateMedium(c.created_at)} · {c.installment_count} cuota(s)</small></span>
-                <span style={{ textAlign: 'right' }}><b>{fmt(c.balance)}</b>{c.status === 'pending' && <button className="btn btn--soft btn--sm" style={{ marginLeft: 10 }} onClick={() => { setPayment(c); setPaymentAmount(String(c.balance)); setPaymentNotes('') }}>Registrar abono</button>}</span>
+                <span style={{ textAlign: 'right' }}><b>{fmt(c.balance)}</b>{c.status === 'pending' && <button className="btn btn--soft btn--sm" style={{ marginLeft: 10 }} onClick={() => { setPayment(c); setPaymentAmount(String(c.balance)); setPaymentNotes('') }}>Registrar abono</button>}
+                {c.status === 'pending' && <button className="btn btn--soft btn--sm" style={{ marginLeft: 8 }} onClick={() => setCreditToCancel(c)}>Anular crédito</button>}</span>
               </div>)}
             </div>
           )}

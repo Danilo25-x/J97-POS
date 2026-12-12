@@ -53,6 +53,7 @@ export function buildApi() {
       list: C(cust.list), get: C(cust.get), create: C(cust.create),
       update: C(({ id, ...data } = {}) => cust.update(id, data)),
       deactivate: C(cust.deactivate),
+      cancelCredit: C(cust.cancelCredit),
       registerPayment: C(({ creditId, amount, notes, paymentMethod } = {}) =>
         cust.registerCreditPayment(creditId, amount, notes, paymentMethod)),
     },
