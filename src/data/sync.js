@@ -241,12 +241,26 @@ export async function reconcileInvoiceCounter() {
 }
 
 // ─── Ciclo completo ─────────────────────────────────────────
+// Actualización única por dispositivo: deudas y abonos existentes se suben y se vuelven a bajar completos.
+// Así los saldos de clientes con crédito coinciden en todos los equipos. Se ejecuta una sola vez.
+const CREDIT_RESYNC_FLAG = 'credit-resync-v1'
+const CREDIT_TABLES = ['customers', 'sales', 'sale_items', 'payments', 'credits', 'credit_payments', 'cash_income']
+async function ensureCreditResync() {
+  if ((await db.meta.get(CREDIT_RESYNC_FLAG))?.value) return
+  for (const t of CREDIT_TABLES) await db.meta.delete(`cursor:${t}`)            // volver a bajar desde el inicio
+  for (const t of ['customers', 'credits', 'credit_payments', 'cash_income']) {
+    await db.table(t).toCollection().modify((row) => { row._dirty = 1 })       // subir todo lo de crédito
+  }
+  await db.meta.put({ key: CREDIT_RESYNC_FLAG, value: new Date().toISOString() })
+}
+
 export async function runSync(remote) {
   if (!(await remote.hasSession())) { setStatus({ state: 'signedout' }); return { ok: false, reason: 'signedout' } }
   await remote.ensureProfile?.()           // las llaves foráneas apuntan al perfil del usuario: debe existir en el servidor
   await ensureStockLedger()
 
   // Un fallo al subir NO debe impedir bajar los datos (p. ej. un dispositivo nuevo): se reporta al final.
+  await ensureCreditResync()
   let pushError = null
   for (const t of PUSH_ORDER) {   // cada tabla por separado: un error en una no frena las demás
     try { await pushTable(remote, t) } catch (e) { pushError ||= e }
