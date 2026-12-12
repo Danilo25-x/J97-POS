@@ -165,22 +165,6 @@ export default function CustomersPage() {
 
       {(modal === 'create' || modal === 'edit') && <CustomerForm value={form} onChange={setForm} onSubmit={submit} onClose={() => setModal(null)} saving={saving} edit={modal === 'edit'} />}
 
-      <ConfirmDialog
-        isOpen={!!creditToCancel}
-        danger
-        title="Anular crédito"
-        text={creditToCancel ? `Se anulará el crédito ${creditToCancel.invoice_number || ''} por ${fmt(creditToCancel.balance)}. Los productos de esa venta volverán al inventario.` : ''}
-        confirmLabel="Anular crédito"
-        onCancel={() => setCreditToCancel(null)}
-        onConfirm={async () => {
-          const c = creditToCancel
-          setCreditToCancel(null)
-          const r = await window.electronAPI.customers.cancelCredit({ id: c.id })
-          notify(r.ok ? 'Crédito anulado. El inventario se actualizó.' : (r.error || 'No se pudo anular el crédito'), r.ok ? 'ok' : 'error')
-          if (r.ok && detail?.id) openDetail(detail.id)
-          if (r.ok) load()
-        }}
-      />
       {detail && (
         <Modal isOpen onClose={() => setDetail(null)} title={detail.name} width={720}>
           <div className="kv">
@@ -211,6 +195,22 @@ export default function CustomersPage() {
           <div className="modal__foot modal__foot--split"><PrimaryButton variant="ghost" onClick={() => setPayment(null)}>Cancelar</PrimaryButton><PrimaryButton disabled={saving || Number(paymentAmount) <= 0 || Number(paymentAmount) > Number(payment.balance)} onClick={registerPayment}>{saving ? 'Registrando...' : 'Registrar abono'}</PrimaryButton></div>
         </Modal>
       )}
+      <ConfirmDialog
+        isOpen={!!creditToCancel}
+        danger
+        title="Anular crédito"
+        text={creditToCancel ? `Se anulará el crédito ${creditToCancel.invoice_number || ''} por ${fmt(creditToCancel.balance)}. Los productos de esa venta volverán al inventario.` : ''}
+        confirmLabel="Anular crédito"
+        onCancel={() => setCreditToCancel(null)}
+        onConfirm={async () => {
+          const c = creditToCancel
+          setCreditToCancel(null)
+          const r = await window.electronAPI.customers.cancelCredit({ id: c.id })
+          notify(r.ok ? 'Crédito anulado. El inventario se actualizó.' : (r.error || 'No se pudo anular el crédito'), r.ok ? 'ok' : 'error')
+          if (r.ok && detail?.id) openDetail(detail.id)
+          if (r.ok) load()
+        }}
+      />
     </PageContainer>
   )
 }
