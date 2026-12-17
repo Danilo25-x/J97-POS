@@ -1,3 +1,4 @@
+import { useDataChanged } from '../../data/useDataChanged.js'
 import { useCallback, useEffect, useState } from 'react'
 import { Banknote, LockKeyhole, LockOpen, Plus, ReceiptText, WalletCards, ChevronRight, X } from 'lucide-react'
 import PageContainer from '../../components/UI/PageContainer'
@@ -30,6 +31,7 @@ export default function CashRegisterPage() {
     if (hist.ok) setHistory(hist.data)
   }, [])
   useEffect(() => { load() }, [load])
+  useDataChanged(['cash_registers', 'sales', 'sale_items', 'payments', 'cash_expenses', 'cash_income', 'credit_payments'], load)
 
   const open = async () => {
     const r = await window.electronAPI.cash.openRegister({ openingAmount: Number(openingAmount) || 0 })

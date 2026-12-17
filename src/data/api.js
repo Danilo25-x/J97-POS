@@ -10,6 +10,7 @@ import * as reports from './reports.js'
 import * as docs from './documents.js'
 import { requirePermission } from './session.js'
 import { startAutoSync } from './sync.js'
+import { startRealtime } from './realtime.js'
 
 const guard = (permission, fn) => async (...args) => {
   try {
@@ -91,5 +92,6 @@ export async function installWebApi() {
   await settings.ensureDefaults()
   window.electronAPI = buildApi()
   startAutoSync()
+  startRealtime()
   return true
 }

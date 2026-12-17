@@ -363,3 +363,20 @@ export function startAutoSync() {
   refreshPending().catch(() => {})
   autoSync()
 }
+
+// ---------- Actualización en tiempo real ----------
+// Cuando otro dispositivo cambia una tabla, sólo esa tabla se vuelve a bajar (desde el último cambio).
+// Las llamadas se hacen en serie para no solaparse con otras sincronizaciones.
+const dataListeners = new Set()
+export const subscribeData = (fn) => { dataListeners.add(fn); return () => dataListeners.delete(fn) }
+
+let refreshChain = Promise.resolve()
+export function refreshTable(table) {
+  refreshChain = refreshChain.then(async () => {
+    const remote = createSupabaseRemote()
+    if (!(await remote.hasSession())) return
+    await pullTable(remote, table)
+    for (const fn of dataListeners) fn(table)
+  }).catch(() => {})
+  return refreshChain
+}

@@ -1,3 +1,4 @@
+import { useDataChanged } from '../../data/useDataChanged.js'
 // src/pages/Inventory/InventoryPage.jsx
 import { useEffect, useState, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -82,6 +83,7 @@ export default function InventoryPage() {
   }, [search, status, page])
 
   const refresh = () => { loadStats(); loadProducts(search) }
+  useDataChanged(['products', 'product_variants', 'sales', 'sale_items'], refresh)
 
   // Activos: Desactivar. Desactivados: Reactivar.
   const rowActions = (p) => p.is_active === false

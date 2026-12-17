@@ -1,3 +1,4 @@
+import { useDataChanged } from '../../data/useDataChanged.js'
 import { useCallback, useEffect, useState } from 'react'
 import { Eye, Pencil, Plus, WalletCards, UserRound, UserX, Search, CreditCard } from 'lucide-react'
 import PageContainer from '../../components/UI/PageContainer'
@@ -82,6 +83,7 @@ export default function CustomersPage() {
   }, [search, notify])
 
   useEffect(() => { load() }, [load])
+  useDataChanged(['customers', 'credits', 'credit_payments', 'sales'], load)
 
   const openCreate = () => { setForm(EMPTY); setModal('create') }
   const openEdit = async id => {
