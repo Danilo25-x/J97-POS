@@ -34,7 +34,7 @@ export default function InventoryPage() {
   const [total, setTotal]         = useState(0)
   const PAGE_SIZE = 20
   const [loading, setLoading]   = useState(true)
-  const [view, setView]         = useState('list')
+  const [view, setView]         = useState('grid')
   const [catalogs, setCatalogs] = useState({ categories: [], brands: [], suppliers: [] })
   const [formOpen, setFormOpen] = useState(false)
   const [editingProduct, setEditing]     = useState(null)
@@ -127,10 +127,6 @@ export default function InventoryPage() {
             <div className="segmented" role="group" aria-label="Estado">
               <button type="button" aria-pressed={status === 'active'} onClick={() => { setStatus('active'); setPage(1) }}>Activos</button>
               <button type="button" aria-pressed={status === 'inactive'} onClick={() => { setStatus('inactive'); setPage(1) }}>Desactivados</button>
-            </div>
-            <div className="segmented" role="group" aria-label="Vista">
-              <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={16} /> Lista</button>
-              <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')}><LayoutGrid size={16} /> Tarjetas</button>
             </div>
           </div>
         </div>

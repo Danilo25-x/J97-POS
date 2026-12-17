@@ -91,7 +91,9 @@ export default function VariantModal({ isOpen, onClose, productId, productName, 
   }
 
   // ── Guardar edición ─────────────────────────────────────
+  // Guarda talla, color, stock, precio, código e imagen en un solo paso.
   const handleSaveEdit = async (id) => {
+    const original = variants.find(x => x.id === id)
     const r = await window.electronAPI.inventory.updateVariant({
       id,
       size:          editData.size,
@@ -101,8 +103,17 @@ export default function VariantModal({ isOpen, onClose, productId, productName, 
       imageData:     editData.imageData || undefined,
       removeImage:   Boolean(editData.removeImage),
     })
-    if (r.ok) { setEditId(null); await load() }
-    else setGlobalError(r.error || 'Error al guardar')
+    if (!r.ok) { setGlobalError(r.error || 'Error al guardar'); return }
+    const newStock = Number(editData.stock)
+    if (original && Number.isFinite(newStock) && newStock >= 0 && newStock !== original.stock) {
+      const s = await window.electronAPI.inventory.adjustStock({
+        variantId: id, type: 'ajuste', qty: newStock,
+        notes: 'Corrección desde edición de variante', reference: 'Inventario',
+      })
+      if (!s.ok) { setGlobalError(s.error || 'No se pudo actualizar el stock'); await load(); return }
+    }
+    setEditId(null)
+    await load()
   }
 
   // ── Ajustar stock ───────────────────────────────────────
@@ -215,7 +226,7 @@ export default function VariantModal({ isOpen, onClose, productId, productName, 
                         </div>
                         <input className="input input--sm" aria-label="Talla" value={editData.size} onChange={setEdit('size')} />
                         <input className="input input--sm" aria-label="Color" value={editData.color} onChange={setEdit('color')} />
-                        <div><span className={`stock-pill stock-pill--${tone(v.stock)}`}>{v.stock}</span></div>
+                        <input className="input input--sm" aria-label="Stock" type="number" min="0" value={editData.stock ?? ''} onChange={setEdit('stock')} />
                         <input className="input input--sm" aria-label="Precio" type="number" min="0" placeholder={`Base: ${fmt(productBasePrice)}`} value={editData.priceOverride} onChange={setEdit('priceOverride')} />
                         <input className="input input--sm" aria-label="Código de barras" placeholder="Código" value={editData.barcode || ''} onChange={setEdit('barcode')} />
                         <div className="row-actions">
@@ -236,7 +247,7 @@ export default function VariantModal({ isOpen, onClose, productId, productName, 
                         <div className="row-actions">
                           <button type="button" className="icon-btn" title="Editar" aria-label={`Editar ${v.size} ${v.color}`} onClick={() => {
                             setEditId(v.id)
-                            setEditData({ size: v.size, color: v.color, priceOverride: v.price_override || '', barcode: v.barcode || '', imageData: '', imagePreview: v.image_path ? imageSrc(v.image_path) : '', removeImage: false })
+                            setEditData({ size: v.size, color: v.color, stock: v.stock, priceOverride: v.price_override || '', barcode: v.barcode || '', imageData: '', imagePreview: v.image_path ? imageSrc(v.image_path) : '', removeImage: false })
                             setAdjustId(null)
                           }}><Pencil size={17} /></button>
                           <button type="button" className="icon-btn" title="Ajustar stock" aria-label={`Ajustar stock ${v.size} ${v.color}`} onClick={() => {
